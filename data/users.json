@@ -1,0 +1,70 @@
+[
+  {
+    "id": "user_sampath",
+    "username": "sampath",
+    "name": "Sampath",
+    "password_hash": "d3ad9315b7be5dd53b31a273b3b3aba5defe700808305aa16a3062b76658a791",
+    "profile": {
+      "diet": "nonveg",
+      "allergens": [],
+      "city": "Hyderabad"
+    },
+    "addresses": [
+      {
+        "id": "addr_sampath_hyderabad",
+        "label": "Home \u2014 Hyderabad",
+        "line1": "12 Lake View Road, Madhapur",
+        "city": "Hyderabad",
+        "pincode": "500081",
+        "lat": 17.4483,
+        "lng": 78.3915,
+        "phone": "+91 90000 00001"
+      },
+      {
+        "id": "addr_sampath_bengaluru",
+        "label": "Stay \u2014 Bengaluru",
+        "line1": "8 Residency Road",
+        "city": "Bengaluru",
+        "pincode": "560025",
+        "lat": 12.9716,
+        "lng": 77.5946,
+        "phone": "+91 90000 00001"
+      }
+    ]
+  },
+  {
+    "id": "user_ananya",
+    "username": "ananya",
+    "name": "Ananya",
+    "password_hash": "995fb3a3c0baac47898e588f94b4430b36b40ec2c236a72227462a79ec59b49c",
+    "profile": {
+      "diet": "veg",
+      "allergens": [
+        "peanut"
+      ],
+      "city": "Mumbai"
+    },
+    "addresses": [
+      {
+        "id": "addr_ananya_mumbai",
+        "label": "Home \u2014 Mumbai",
+        "line1": "4 Palm Grove, Bandra West",
+        "city": "Mumbai",
+        "pincode": "400050",
+        "lat": 19.0596,
+        "lng": 72.8295,
+        "phone": "+91 90000 00002"
+      },
+      {
+        "id": "addr_ananya_pune",
+        "label": "Office \u2014 Pune",
+        "line1": "21 FC Road",
+        "city": "Pune",
+        "pincode": "411005",
+        "lat": 18.5204,
+        "lng": 73.8567,
+        "phone": "+91 90000 00002"
+      }
+    ]
+  }
+]
