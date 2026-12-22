@@ -1,0 +1,1 @@
+{"description":"Twiggy commerce backend, remote MCP server and Genie chat app for India AI Open Round 2","engines":{"node":">=20"},"license":"MIT","main":"server.js","name":"twiggy-genie","private":true,"scripts":{"eval":"node test/eval-intents.js","start":"node server.js","test":"node test/smoke.js"},"version":"1.0.0"}
