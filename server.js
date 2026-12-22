@@ -207,8 +207,10 @@ function createApp(options = {}) {
       if (req.method === 'OPTIONS' && (pathname === '/mcp' || pathname.startsWith('/oauth/'))) {
         return send(res, 204, '', 'text/plain', corsHeaders());
       }
-      if (pathname === '/' && req.method === 'GET') return send(res, 200, INDEX_HTML, 'text/html; charset=utf-8');
-      if (pathname === '/health' && req.method === 'GET') {
+      if (pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
+        return send(res, 200, req.method === 'HEAD' ? '' : INDEX_HTML, 'text/html; charset=utf-8');
+      }
+      if (pathname === '/health' && (req.method === 'GET' || req.method === 'HEAD')) {
         return sendJson(res, 200, {
           ok: true,
           service: 'twiggy-genie',
