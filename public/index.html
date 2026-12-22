@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#fff7ed;color:#1f2937}
+  header{background:linear-gradient(135deg,#ea580c,#f97316);color:white;padding:22px}
+  header .wrap,main{width:min(1180px,calc(100% - 28px));margin:auto}
+  h1{margin:0;font-size:clamp(30px,5vw,48px)} header p{margin:6px 0 0;opacity:.92}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:18px 0 30px}
+  .card{background:white;border:1px solid #fed7aa;border-radius:20px;box-shadow:0 14px 36px #9a341214;padding:18px}
+  #loginCard{max-width:460px;margin:28px auto}
+  label{display:block;font-weight:700;margin:14px 0 6px} input,select{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:12px;font:inherit}
+  button{border:0;border-radius:999px;padding:11px 17px;font:inherit;font-weight:750;cursor:pointer;background:#ea580c;color:white}
+  button.secondary{background:#ffedd5;color:#9a3412} button:disabled{opacity:.55;cursor:not-allowed}
+  .hidden{display:none!important}.toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .switch{display:flex;gap:8px;align-items:center;font-weight:700}.switch input{width:auto}
+  #messages{height:56vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:8px 2px}
+  .msg{max-width:86%;padding:12px 14px;border-radius:16px;white-space:pre-wrap;line-height:1.45}
+  .user{align-self:flex-end;background:#ffedd5}.assistant{align-self:flex-start;background:#f8fafc;border:1px solid #e5e7eb}
+  .tool{align-self:flex-start;max-width:92%;background:#111827;color:#e5e7eb;border-radius:14px;padding:10px 12px;font:13px ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}
+  .tool b{color:#fdba74}.composer{display:flex;gap:10px;margin-top:12px}.composer input{flex:1}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chip{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;padding:8px 11px}
+  .cart-item{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f3f4f6}
+  .row{display:flex;justify-content:space-between;padding:7px 0}.total{font-size:19px;font-weight:850;border-top:2px solid #ffedd5;margin-top:8px;padding-top:12px}
+  .muted{color:#64748b}.error{color:#be123c}
+  @media(max-width:860px){main{grid-template-columns:1fr}#messages{height:52vh}.msg{max-width:94%}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Twiggy Genie 🧞</h1><p>Order food conversationally. Genie shows every tool call and keeps your cart live.</p></div></header>
+
+<section id="loginCard" class="card hidden">
+  <h2>Sign in</h2>
+  <p class="muted">Demo accounts: <b>sampath / demo123</b> or <b>ananya / demo456</b>.</p>
+  <form id="loginForm">
+    <label>Username<input id="username" value="sampath" autocomplete="username" required></label>
+    <label>Password<input id="password" type="password" value="demo123" autocomplete="current-password" required></label>
+    <p id="loginError" class="error"></p>
+    <button type="submit">Sign in</button>
+  </form>
+</section>
+
+<main id="app" class="hidden">
+  <section class="card">
+    <div class="toolbar">
+      <div><strong id="hello"></strong><div class="muted" id="profile"></div></div>
+      <label class="switch"><input id="vegOnly" type="checkbox"> Veg-only mode</label>
+      <button id="logout" class="secondary">Logout</button>
+    </div>
+    <div class="chips">
+      <button class="chip" data-prompt="Show open restaurants in Hyderabad">Restaurants</button>
+      <button class="chip" data-prompt="Order something spicy under 300, vegetarian, no peanuts">Spicy veg under ₹300</button>
+      <button class="chip" data-prompt="Chicken biryani for two">Chicken biryani for two</button>
+      <button class="chip" data-prompt="Show my cart">My cart</button>
+      <button class="chip" data-prompt="Track my order">Track order</button>
+    </div>
+    <div id="messages" aria-live="polite"></div>
+    <form id="chatForm" class="composer">
+      <input id="message" placeholder="Try: order paneer biryani under 350" autocomplete="off" required>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </section>
+
+  <aside class="card">
+    <h2>Live cart</h2>
+    <div id="cart"><p class="muted">Your cart is empty.</p></div>
+    <h3>How it works</h3>
+    <p class="muted">Genie calls the same MCP tools exposed at <code>POST /mcp</code>. It confirms items, address and total before placing an order.</p>
+  </aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let currentUser = null;
+
+function addMessage(text, kind = 'assistant') {
+  const el = document.createElement('div');
+  el.className = `msg ${kind}`;
+  el.textContent = text;
+  $('messages').appendChild(el);
+  $('messages').scrollTop = $('messages').scrollHeight;
+  return el;
+}
+function addTool(title, body) {
+  const el = document.createElement('div');
+  el.className = 'tool';
+  const strong = document.createElement('b');
+  strong.textContent = title;
+  el.append(strong, document.createTextNode(`\n${body}`));
+  $('messages').appendChild(el);
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+function renderCart(cart) {
+  if (!cart || !cart.items.length) {
+    $('cart').innerHTML = '<p class="muted">Your cart is empty.</p>';
+    return;
+  }
+  const items = cart.items.map((item) => `
+    <div class="cart-item"><span>${item.quantity} × ${escapeHtml(item.name)}<br><small class="muted">${item.dish_id} · ${item.veg_type}</small></span><b>₹${item.line_total}</b></div>`).join('');
+  $('cart').innerHTML = `
+    <p><b>${escapeHtml(cart.restaurant.name)}</b><br><span class="muted">ETA about ${cart.eta_minutes} min · ${cart.distance_km ?? '—'} km</span></p>
+    ${items}
+    <div class="row"><span>Subtotal</span><span>₹${cart.subtotal}</span></div>
+    <div class="row"><span>Delivery fee</span><span>₹${cart.delivery_fee}</span></div>
+    <div class="row"><span>Taxes (5%)</span><span>₹${cart.taxes}</span></div>
+    <div class="row total"><span>Grand total</span><span>₹${cart.grand_total}</span></div>`;
+}
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+async function refreshMe() {
+  const response = await fetch('/api/me');
+  if (!response.ok) {
+    $('loginCard').classList.remove('hidden');
+    $('app').classList.add('hidden');
+    return;
+  }
+  const data = await response.json();
+  currentUser = data.user;
+  $('loginCard').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('hello').textContent = `Hi, ${currentUser.name}`;
+  $('profile').textContent = `${currentUser.profile.city} · ${currentUser.profile.diet} · allergens: ${currentUser.profile.allergens.join(', ') || 'none'}`;
+  renderCart(data.cart);
+  if (!$('messages').children.length) {
+    addMessage(`Hi ${currentUser.name}! Tell me a dish, cuisine, budget or diet preference. I will show the tool calls I make and confirm before ordering.`);
+  }
+}
+$('loginForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('loginError').textContent = '';
+  const response = await fetch('/api/login', {
+    method: 'POST', headers: {'content-type':'application/json'},
+    body: JSON.stringify({username: $('username').value, password: $('password').value})
+  });
+  if (!response.ok) {
+    $('loginError').textContent = 'Invalid username or password.';
+    return;
+  }
+  await refreshMe();
+});
+$('logout').addEventListener('click', async () => {
+  await fetch('/api/logout', {method:'POST'});
+  location.reload();
+});
+document.querySelectorAll('[data-prompt]').forEach((button) => {
+  button.addEventListener('click', () => {
+    $('message').value = button.dataset.prompt;
+    $('chatForm').requestSubmit();
+  });
+});
+$('chatForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const message = $('message').value.trim();
+  if (!message) return;
+  $('message').value = '';
+  $('send').disabled = true;
+  addMessage(message, 'user');
+  const assistantEl = addMessage('', 'assistant');
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST', headers: {'content-type':'application/json'},
+      body: JSON.stringify({message, veg_only: $('vegOnly').checked})
+    });
+    if (!response.ok || !response.body) throw new Error('Chat request failed');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream:true});
+      const events = buffer.split('\n\n');
+      buffer = events.pop();
+      for (const raw of events) {
+        const eventName = /^event: (.+)$/m.exec(raw)?.[1];
+        const dataLine = /^data: (.+)$/m.exec(raw)?.[1];
+        if (!eventName || !dataLine) continue;
+        const data = JSON.parse(dataLine);
+        if (eventName === 'tool_call') addTool(`🔧 Tool call: ${data.name}`, JSON.stringify(data.arguments, null, 2));
+        if (eventName === 'tool_result') addTool(`↳ Result: ${data.name}`, data.summary);
+        if (eventName === 'notice') addTool('Notice', data.text);
+        if (eventName === 'delta') {
+          assistantEl.textContent += data.text;
+          $('messages').scrollTop = $('messages').scrollHeight;
+        }
+        if (eventName === 'cart') renderCart(data.cart);
+        if (eventName === 'done' && !assistantEl.textContent) assistantEl.textContent = data.text;
+      }
+    }
+  } catch (error) {
+    assistantEl.textContent = 'Sorry, something went wrong. Please try again.';
+  } finally {
+    $('send').disabled = false;
+    $('message').focus();
+  }
+});
+refreshMe();
+</script>
+</body>
+</html>
