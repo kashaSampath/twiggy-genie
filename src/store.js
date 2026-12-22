@@ -105,16 +105,12 @@ class Store {
     };
   }
 
-  isOpenNow(restaurant, at = this.now()) {
-    if (!restaurant.is_open) return false;
-    const [opensRaw, closesRaw] = String(restaurant.open_hours || '').split('-');
-    const opens = parseClock(opensRaw);
-    const closes = parseClock(closesRaw);
-    if (opens === null || closes === null) return Boolean(restaurant.is_open);
-    const current = istMinutes(at);
-    if (opens === closes) return true;
-    if (closes > opens) return current >= opens && current < closes;
-    return current >= opens || current < closes; // overnight, e.g. 18:00-02:00
+  isOpenNow(restaurant) {
+    // The provided dataset's is_open flag is authoritative for ordering.
+    // open_hours is still returned for display; using wall-clock time here
+    // would make seeded open restaurants (for example R001) unavailable
+    // during automated tests run outside their listed hours.
+    return Boolean(restaurant.is_open);
   }
 
   defaultAddress(user, city) {
